@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Lake Metonga fishing map</title>
+<meta name="claude:search" content="Fishing app for Lake Metonga in Crandon, Wisconsin. Tap a bathymetric lake map to read the depth, see where each fish species holds by season, save your own catch spots, keep a catch log, check length and bag rules, and see sun and moon times. Looks like a nautical chart with blue water, buff land and magenta marks. Similar to a lake contour map or fishing log app.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#14201f);--ink:light-dark(#10222b,#eaf1ee);--dim:light-dark(#48606a,#a5b9b6);--land:light-dark(#f3d98c,#3b3a26);--line:light-dark(#d3dde0,#31423f);--mag:light-dark(#b3126f,#ff7cc4);--on:light-dark(#fff,#2a0319);--soft:light-dark(#e2f2f7,#1e3236);--ok:light-dark(#0b6b3a,#7fdca4);--no:light-dark(#b01c1c,#ff9a8f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Segoe UI",sans-serif;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 420px;overflow:hidden}
+header{grid-column:1/-1;background:var(--land);display:flex;align-items:center;gap:8px 20px;padding:8px 16px;flex-wrap:wrap}
+h1{font-size:22px;line-height:1.1;font-weight:800;margin:0;flex:1 1 150px}
+h2{font-size:21px;line-height:1.2;margin:0 0 8px;font-weight:800}h3{font-size:17px;margin:0;font-weight:800;line-height:1.3}
+p{margin:0 0 10px}small,.dim{color:var(--dim);font-size:14px}
+#map{position:relative;overflow:hidden;background:var(--land);touch-action:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:crosshair;outline-offset:-3px}
+#read{position:absolute;left:12px;top:12px;background:var(--bg);padding:8px 14px 6px;border-radius:6px;pointer-events:none;max-width:60%}
+#read b{font-size:34px;line-height:1;font-weight:800;display:block}
+.tools{position:absolute;right:12px;top:12px;display:grid;gap:8px}
+.tools button{width:46px;height:46px;padding:0;font-size:22px;background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.tools button[aria-pressed=true]{background:var(--mag);color:var(--on)}
+#hint{position:absolute;left:12px;bottom:12px;right:12px;font-size:14px;pointer-events:none}#hint span{background:var(--bg);padding:4px 10px;border-radius:6px;display:inline-block}
+aside{display:flex;flex-direction:column;border-left:1px solid var(--line);min-height:0}
+nav{display:flex;border-bottom:1px solid var(--line)}
+nav button{flex:1;background:none;color:var(--dim);border:0;border-bottom:3px solid transparent;border-radius:0;padding:0 2px;min-height:48px}
+nav button[aria-selected=true]{color:var(--mag);border-color:var(--mag)}
+#panel{overflow-y:auto;flex:1;padding:16px;overscroll-behavior:contain}
+button,.btn{font:600 16px Overpass,"Segoe UI",sans-serif;min-height:44px;padding:0 16px;border-radius:6px;border:0;background:var(--mag);color:var(--on);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button.q,.btn.q{background:var(--soft);color:var(--ink)}
+:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+input,select,textarea{font:16px Overpass,"Segoe UI",sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--dim);border-radius:6px;background:var(--bg);color:var(--ink)}
+label{display:block;font-size:14px;font-weight:600}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.w{grid-column:1/-1}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.item{border-top:1px solid var(--line);padding:12px 0}.item .row{margin:8px 0 0}
+.chips button{background:var(--soft);color:var(--ink);padding:0 12px}.chips button[aria-pressed=true]{background:var(--mag);color:var(--on)}
+.big{font-size:44px;font-weight:800;line-height:1}
+.fish{display:grid;grid-template-columns:112px minmax(0,1fr);gap:4px 12px;align-items:center;width:100%;text-align:left;background:none;color:var(--ink);padding:10px 0;border-top:1px solid var(--line);border-radius:0;font-weight:400;line-height:1.35}
+.fish svg{width:112px;display:block}
+.hero{background:var(--soft);margin:-16px -16px 14px;padding:14px 16px}.hero svg{width:min(280px,90%);display:block;margin:auto}
+.ok{color:var(--ok);font-weight:800}.no{color:var(--no);font-weight:800}
+.bars{display:grid;grid-template-columns:64px 1fr;gap:6px 10px;align-items:center;font-size:14px;margin:0 0 14px}.bars i{display:block;height:14px;border-radius:3px;background:var(--mag)}
+.day{position:relative;height:46px;background:var(--soft);border-radius:4px;margin:6px 0 22px}.day i{position:absolute;top:0;bottom:0;background:var(--mag);border-radius:3px}.day i.m{top:18px;opacity:.55}.day u{position:absolute;top:0;bottom:0;background:light-dark(#f7e39f,#5d5930)}.day span{position:absolute;top:48px;font-size:13px;transform:translateX(-50%)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 14px}dt{color:var(--dim)}dd{margin:0;font-weight:600}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:none;align-items:center;gap:12px;z-index:9;max-width:92vw}
+#toast button{background:none;color:inherit;text-decoration:underline}
+#prof{width:100%;height:130px;display:block}
+input{accent-color:var(--mag)}a{color:var(--mag)}a.btn{color:var(--on)}a.btn.q{color:var(--ink)}
+@media(max-width:860px){body{grid-template:auto minmax(0,46fr) minmax(0,54fr)/minmax(0,1fr)}body.full{grid-template-rows:auto minmax(0,1fr) 0}body.full aside{visibility:hidden}aside{border-left:0;border-top:1px solid var(--line)}#read b{font-size:28px}}
+@media(min-width:861px){#full{display:none}}
+@media(max-height:640px) and (max-width:860px){.tools{grid-template-columns:auto auto}}
+</style></head><body>
+<header><h1>Lake Metonga fishing map</h1><small id="sync">Saved on this device</small><claude-share></claude-share></header>
+<div id="map"><canvas id="cv" tabindex="0" aria-label="Depth map of Lake Metonga. Tap to read depth, arrow keys move the marker."></canvas>
+<div id="read" aria-live="polite"></div>
+<div class="tools"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" aria-label="Show whole lake"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg></button><button id="rule" aria-pressed="false" aria-label="Measure a trolling path"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18 9 8l5 6 5-11"/><circle cx="3" cy="18" r="1.5"/><circle cx="19" cy="3" r="1.5"/></svg></button><button id="gps" hidden aria-label="Follow my GPS position"><svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="6"/><path d="M11 0v5M11 17v5M0 11h5M17 11h5"/></svg></button><button id="full" aria-label="Full screen map"><svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 12 6 6 6-6M4 5h12"/></svg></button></div>
+<div id="hint"></div></div>
+<aside><nav role="tablist"></nav><div id="panel" role="tabpanel"></div></aside>
+<div id="toast" role="status"></div>
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const L=window.LAKE,Z=Uint8Array.from(atob(L.z),c=>c.charCodeAt(0));
+const ll=(x,y)=>[L.lat0+y/L.ky,L.lon0+x/L.kx],xy=(la,lo)=>[(lo-L.lon0)*L.kx,(la-L.lat0)*L.ky];
+const cell=(c,r)=>c<0||r<0||c>=L.w||r>=L.h?0:Z[r*L.w+c]/2;
+function depth(x,y){const u=(x-L.x0)/L.g-.5,v=(L.yt-y)/L.g-.5,c=Math.floor(u),r=Math.floor(v);if(!cell(Math.round(u),Math.round(v)))return null;let s=0,w=0;for(const[a,b]of[[0,0],[1,0],[0,1],[1,1]]){const d=cell(c+a,r+b),k=(a?u-c:1-u+c)*(b?v-r:1-v+r);if(d){s+=d*k;w+=k}}return w?s/w:null}
+const slope=(x,y)=>{const h=30,d=depth(x,y);if(d==null)return 0;const f=(a,b)=>depth(a,b)??0;return Math.hypot(f(x+h,y)-f(x-h,y),f(x,y+h)-f(x,y-h))/(2*h*3.281)*100};
+
+/* ---------- fish, rules, spots ---------- */
+const SN=['Spring','Summer','Fall','Ice'];
+const seasonOf=d=>{const m=d.getMonth();return m==11||m<3?3:m<5||(m==5&&d.getDate()<16)?0:m<8?1:2};
+// s: per season [min ft, max ft, bottom shape, where, how]
+const F=[
+{id:'wae',n:'Walleye',st:'Common',a:'#8a7a2c',b:'#f2ecd0',h:15,k:2700,s:[
+[4,14,'edge','Sand, gravel and rubble shoreline next to deep water, and the tops of the bars. They move up after sunset.','Jig and minnow (1/8 oz) or a slow-rolled shallow crankbait from sunset on. The water is very clear, so go light on line.'],
+[15,30,'edge','North humps, the Long Bar tip and the sharp edges on the east side. Outside weed edge after dark.','Leech or crawler on a slip bobber or bottom bouncer. Best at dusk, after dark, or on a cloudy day with chop.'],
+[18,35,'edge','Steep breaks beside the deep basin and the tips of the long bars.','Jig with a large minnow, or a blade bait worked tight to bottom.'],
+[20,35,'edge','Just off the bars and humps, in 25 to 35 ft beside 15 to 20 ft tops.','Tip-ups with shiners at dusk, plus a jigging spoon with a minnow head.']],
+f:'The DNR estimated 7,627 adults in 2019, about 3.8 an acre. The largest they handled was 28.7 in.'},
+{id:'smb',n:'Smallmouth bass',st:'Common',a:'#7a5a2a',b:'#e9d9a8',h:22,k:1500,s:[
+[3,12,'rock','Gravel and rubble along the west shore and the shallow bar tops as the water warms through the 50s.','Tube, Ned rig or hair jig. Harvest is closed until June 20, so release them quickly near the bed.'],
+[8,25,'edge','Bar tops early and late, then the rocky drop at the edge. Crib lines and the East Rock Hump.','Drop shot or green pumpkin tube on the drop; topwater at first light over the bars.'],
+[15,32,'edge','Schools bunch on the steepest drops near the main basin.','Blade bait, football jig or a sucker minnow under a slip bobber.'],
+[25,34,'edge','They barely feed. Usually an accidental catch near steep breaks.','Leave wintering schools alone; fish pulled from deep water may not recover.']],
+f:'Of the 12 the DNR netted over 8 in. in 2019, 11 were 14 in. or longer.'},
+{id:'lmb',n:'Largemouth bass',st:'Present',a:'#4f7a34',b:'#e6ecc8',h:22,k:1500,s:[
+[2,8,'weeds','Southwest Bay and the sheltered corners that warm first.','Soft stickbait, or a spinnerbait over new weeds.'],
+[4,14,'weeds','Weedbeds in Southwest Bay, Peterson Bay and the North Landing bay.','Texas-rigged worm on the weed edge, frog over the thickest cover early.'],
+[6,15,'weeds','The last green weeds, on the deep edge.','Swim jig or lipless crankbait ripped free of the weeds.'],
+[4,12,'weeds','Shallow bays that still have green weeds.','Small jig and waxworm; a tip-up will take some.']],
+f:'Listed as present by the DNR. Anglers have reported more of them in recent years.'},
+{id:'nop',n:'Northern pike',st:'Present',a:'#3f6b3a',b:'#e8ead0',h:11,k:3500,long:1,spots:1,s:[
+[2,10,'weeds','Shallow weedy bays right after ice-out: Southwest Bay first.','Spinnerbait, spoon or a dead smelt. Use a wire or heavy fluorocarbon leader.'],
+[8,20,'weeds','Outside edge of the weeds. The biggest fish slide deeper to cooler water.','Troll a large spoon or crankbait along the 12 to 18 ft line.'],
+[6,18,'weeds','Remaining green weeds and nearby bar edges.','Large jerkbait or a sucker under a float.'],
+[5,18,'weeds','Weed edges in the bays and along the west shore.','Tip-ups with a large shiner or sucker, set just above the weeds.']],
+f:'The DNR netted 53 adults in 2019, topped by a 36.2 in. female.'},
+{id:'yep',n:'Yellow perch',st:'Common',a:'#b8962a',b:'#f6ecc0',h:18,k:0,bars:1,s:[
+[4,12,'weeds','Shallow weeds and brush at spawning time, soon after ice-out.','Small jig and minnow or a piece of crawler.'],
+[12,28,'flat','Sand flats and weed edges, and the southwest flat.','Crawler piece or small leech close to bottom. Keep moving until you find a school.'],
+[15,30,'flat','Flats beside the bars, often grouped tightly.','Small minnow on a plain hook, just off bottom.'],
+[20,34,'flat','Soft bottom next to the bars. Anglers also name the water outside Peterson Bay.','Small spoon with a minnow head, waxworms or wigglers. Drill many holes.']],
+f:'The most sought-after fish in the DNR’s 2022–23 creel survey, with 32,361 caught. Expect to sort through small ones.'},
+{id:'blg',n:'Bluegill',st:'Present',a:'#4a6a7a',b:'#e8a04a',h:33,k:0,bars:1,s:[
+[2,8,'weeds','Warm shallow corners of Southwest Bay and Peterson Bay.','Tiny jig and waxworm under a float.'],
+[8,18,'weeds','Bigger fish leave the bank for the deep weed edge.','Drop shot with a small leech, or a slip bobber.'],
+[10,20,'weeds','Deep weed edge.','Small jig and plastic, fished slowly.'],
+[6,16,'weeds','Green weeds in the bays.','Tungsten jig with waxworm or spike; first and last hour.']],f:'Included in the panfish limit: 25 a day for all panfish together.'},
+{id:'pks',n:'Pumpkinseed',st:'Present',a:'#5f7a3a',b:'#f0a63a',h:33,k:0,spots:2,s:[
+[2,6,'weeds','Sandy shallows beside weeds.','Worm piece on a small hook under a float.'],
+[4,12,'weeds','Docks and shallow weeds. A good target for kids.','Worm piece near bottom; they eat snails.'],
+[5,14,'weeds','Weed edge.','Small jig tipped with worm.'],[5,14,'weeds','Mixed with bluegills.','Tungsten jig and waxworm.']],f:'Included in the panfish limit.'},
+{id:'blc',n:'Black crappie',st:'Present',a:'#5a666a',b:'#e6ebe8',h:30,k:0,spots:2,s:[
+[3,10,'weeds','Brush and old reeds in the bays.','Small minnow or marabou jig under a float.'],
+[12,24,'weeds','Cribs and deep weeds, off bottom.','Minnow on a slip bobber at dusk.'],
+[15,28,'edge','Schools off the crib lines.','Small plastic, held just above the fish.'],
+[18,32,'edge','Suspended near cribs and breaks.','Small spoon or minnow, set above the marks at dusk.']],f:'Included in the panfish limit.'},
+{id:'rkb',n:'Rock bass',st:'Common',a:'#6e5f35',b:'#d9cfa0',h:27,k:0,spots:1,s:[
+[3,12,'rock','Rubble shorelines and bar tops.','Small tube or crawler.'],[6,20,'rock','Crib lines and rock on the west shore.','Almost any small jig near rock.'],
+[10,22,'edge','Rocky drops.','Crawler or small jig.'],[12,25,'edge','Cribs and rocky edges.','Small jig and minnow.']],f:'No daily limit and no minimum length.'},
+{id:'mue',n:'Muskellunge',st:'Rare',a:'#7a7352',b:'#ece4c8',h:10,k:0,long:1,bars:1,s:[
+[5,12,'weeds','Weedy bays near deep water.','Small bucktail or glide bait after the opener.'],
+[8,22,'edge','Weed edges and bars, low light.','Bucktail or topwater, with a figure eight at the boat every cast.'],
+[10,28,'edge','Steep edges by the main basin.','Large rubber bait or a live sucker on a quick-strike rig.'],
+[10,25,'edge','Open-water season only.','Closed once the lake freezes.']],f:'Not on the DNR’s fish list for this lake; anglers report a few.'},
+{id:'wts',n:'White sucker',st:'Present',a:'#6b6a55',b:'#efe9d6',h:16,k:0,s:[
+[1,8,'flat','Near the inlets in the spring run.','Crawler on bottom.'],[15,30,'flat','Sand flats.','Crawler on bottom.'],[15,30,'flat','Sand flats.','Crawler on bottom.'],[20,34,'flat','Flats.','Rarely targeted.']],f:'A main food for pike and big walleye. No limit.'}];
+const D=(m,d,y)=>new Date(y,m-1,d);
+const END=D(3,7,2027);
+function rule(id,len,when){
+ const t=D(when.getMonth()+1,when.getDate(),when.getFullYear()),In=(a,b)=>t>=a&&t<=b,no=m=>({ok:0,m}),yes=m=>({ok:1,m});
+ if(id=='rkb'||id=='wts')return yes('Open all year, no length or daily limit.');
+ if(['blg','pks','blc','yep'].includes(id))return yes('Open all year. Daily limit is 25 panfish in total.');
+ if(t<D(5,2,2026)||t>END)return{ok:-1,m:'The app holds the 2026–27 rules (May 2, 2026 to March 7, 2027). Check the DNR page for this date.'};
+ if(id=='nop')return yes('Open. No minimum length, 5 a day.');
+ if(id=='mue')return !In(D(5,2,2026),D(12,31,2026))?no('Closed. Season ended December 31.'):len&&len<40?no('Release it. Minimum is 40 in.'):yes('Open on open water only, not through the ice. 40 in. minimum, 1 a day.');
+ if(id=='smb'&&t<D(6,20,2026))return no('Catch and release only until June 20.');
+ if(id=='smb'||id=='lmb')return len&&len<14?no('Release it. Minimum is 14 in.'):yes('Open. 14 in. minimum, 5 a day (large and smallmouth together from June 20).');
+ if(!len)return yes('Open. 15 in. minimum, 3 a day. Release 20 to 24 in. Only one over 24 in.');
+ return len<15?no('Release it. Minimum is 15 in.'):len>=20&&len<=24?no('Release it. Walleyes 20 to 24 in. may not be kept.'):yes(len>24?'Legal. Only one over 24 in., and 3 walleyes a day.':'Legal. 3 a day.');
+}
+const BAG={wae:3,nop:5,smb:5,lmb:5,mue:1,pan:25},grp=id=>['blg','pks','blc','yep'].includes(id)?'pan':id=='lmb'?'smb':id;
+const S=[
+['North Landing Bar',416,1719,'smb wae nop','A bar hooks out from the east shore just south of the North Landing. The top is about 5 to 10 ft and the outside drops past 30 ft.'],
+['Crandon Shore Break',-150,2060,'wae smb rkb','The north shore falls from 10 to 30 ft in a very short distance. The 1971 map shows brush shelters along it.'],
+['North Hump, east',27,1378,'wae smb','A small hump topping out near 20 ft with 35 to 40 ft all around. Travel Wisconsin’s advice is to work the northern humps from the opener to midsummer.'],
+['North Hump, inside',-160,1956,'wae yep','The shallowest northern hump on the survey, about 20 ft on top and closest to the north shore.'],
+['North Hump, west',-585,1307,'wae yep','A 25 ft top rising from 30 to 35 ft. Good ice-fishing depth.'],
+['Strawberry Point',-760,1040,'wae smb rkb','The west-side point near Rocky Siding Creek. Weeds here grew to about 14 ft in the plant survey. An old winter report picks this area for walleye.'],
+['Strawberry Bay',-1040,700,'nop lmb blg','The shallow pocket south of Strawberry Point, with weeds in 5 to 10 ft.'],
+['Long Bar tip',232,764,'wae smb','The longest bar on the lake. It runs out from the east shore and drops from 15 to 40 ft at the tip. Fish both sides.'],
+['Mid-Lake Rise',7,702,'wae yep','A 35 ft rise in 40 ft water, straight west of the Long Bar tip. More useful early and late in the year than in midsummer.'],
+['Ten-Foot Bar',661,415,'smb rkb wae','A 10 ft top on the east side, just south of the Long Bar. Good early-morning smallmouth water.'],
+['East Rock Hump',878,-473,'smb wae rkb','Tops out near 7 ft with over 30 ft on every side. Watch your prop.'],
+['East Twenty',881,-910,'wae smb','A 20 ft hump just south of the East Rock Hump.'],
+['Peterson Bay edge',1130,-900,'yep wae lmb','Water outside the small bay on the southeast side. Ice anglers name it for perch and walleye. The nearby drop is to the west.'],
+['Deep Hole Wall',545,-1500,'wae smb','The steepest drop in the lake, from about 10 ft to past 60 ft. In summer, fish the top half of it.'],
+['The Deep Hole',435,-1538,'','The deepest water, 79 ft. In summer there is almost no oxygen below about 32 ft, so fish near the edges, not the bottom.'],
+['South Landing Break',25,-1973,'nop smb wae','Straight out from the county park landing. Weeds in 8 to 9 ft, then a quick drop.'],
+['Southwest Finger',-184,-1343,'yep smb','A 15 ft ridge pointing toward deep water from the southwest flat.'],
+['Southwest Hump',-690,-582,'yep wae','A 20 ft rise inside the 25 ft line on the west side.'],
+['West Crib Line',-860,-1150,'wae yep smb blc','Brush shelters were mapped along the 8 to 10 ft line in 1971, and Travel Wisconsin still points anglers to cribs off this shore.'],
+['Southwest Bay',-763,-1720,'nop lmb blg pks blc','Shallow and weedy, mostly 3 to 6 ft. It warms first in spring. Marked rock hazard near the middle. Probably the bay locals call Farmers Bay.']
+].map((s,i)=>({i,n:s[0],x:s[1],y:s[2],f:s[3].split(' ').filter(Boolean),t:s[4]}));
+const R=[['North Landing',45.55906779,-88.89725284,'Lakeview Street, by the city park. 3 lanes, boarding dock (accessible), 16 to 20 trailer stalls, lights, vault toilet. $2 donation requested.'],
+['East Landing',45.55509424,-88.89400074,'East Lakeshore Street. 1 gravel lane, under 3 ft at the ramp, one trailer stall, no dock. Best for small boats.'],
+['South Landing',45.52189454,-88.90216397,'County Park Road, by the county campground. 1 lane, dock, over 25 trailer stalls, flush toilets, high-pressure boat washer. $2 donation requested.']].map(r=>{const p=xy(r[1],r[2]);return{n:r[0],la:r[1],lo:r[2],x:p[0],y:p[1],t:r[3]}});
+
+/* ---------- state and storage ---------- */
+let st={tab:'here',p:[232,764],fish:null,sp:'wae',sea:seasonOf(new Date()),mode:null,path:[],ed:null,band:null,mph:1.8,day:0,sf:''};
+let pins=[],db=null,base='',gps=null,watch=null,ver=0;
+const KEY='metonga-pins';
+const loadL=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}},saveL=()=>{try{localStorage.setItem(KEY,JSON.stringify(pins));return 1}catch{return 0}};
+pins=loadL();
+const q={};
+function put(id,v){if(!db)return;q[id]=(q[id]||Promise.resolve()).then(()=>v?db.doc(base+'/'+id).set(v):db.doc(base+'/'+id).delete()).then(()=>{$('sync').textContent='Saved to your account'}).catch(()=>{$('sync').textContent='Not synced. Kept on this device'})}
+function savePin(p){const i=pins.findIndex(a=>a.id==p.id);i<0?pins.unshift(p):pins[i]=p;const ok=saveL();if(!ok&&!db)toast('This browser is blocking storage, so spots last only until you close the page.');put(p.id,p);draw()}
+function delPin(id){const p=pins.find(a=>a.id==id);if(!p)return;pins=pins.filter(a=>a.id!=id);saveL();put(id,null);draw();show();toast('Removed '+p.name,()=>{savePin(p);show()})}
+let tt;function toast(m,undo){const t=$('toast');t.textContent=m;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{undo();t.style.display='none'};t.append(b)}t.style.display='flex';clearTimeout(tt);tt=setTimeout(()=>t.style.display='none',6000)}
+async function connect(){try{if(!window.claude?.use)return;const[d,u]=await Promise.all([claude.use('db'),claude.use('user')]);const id=u&&await u.id();if(!d||!id)return;base='data/users/'+id;
+ let first=true;d.collection(base).onSnapshot(s=>{if(s.metadata?.fromCache&&first)return;const r=s.docs.map(a=>({...a.data(),id:a.id}));
+  if(first){first=false;db=d;const have=new Set(r.map(a=>a.id));let seen=[];try{seen=JSON.parse(localStorage.getItem(KEY+'-seen'))||[]}catch{}
+   for(const p of pins)if(!have.has(p.id)&&!seen.includes(p.id)){put(p.id,p);r.push(p)}}
+  pins=r.sort((a,b)=>b.at-a.at);saveL();try{localStorage.setItem(KEY+'-seen',JSON.stringify(pins.map(p=>p.id)))}catch{}
+  $('sync').textContent='Saved to your account';draw();if(!st.ed&&(st.tab=='log'||st.tab=='spots'))show()},()=>{$('sync').textContent='Saved on this device'})}catch{}}
+
+/* ---------- map ---------- */
+const cv=$('cv'),cx=cv.getContext('2d');let V={x:60,y:120,s:.1},vw=1,vh=1,dark=false,base1,over;
+const isDark=()=>getComputedStyle(document.documentElement).colorScheme=='dark'||(document.documentElement.dataset.theme!='light'&&matchMedia('(prefers-color-scheme:dark)').matches);
+const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+function water(d){const s=dark?[[74,150,170],[34,96,128],[14,56,92],[5,20,44]]:[[208,238,244],[126,197,224],[52,130,184],[12,54,110]];const t=Math.min(d/79,1)**.75*3,i=Math.min(2,t|0);return mix(s[i],s[i+1],t-i)}
+function layer(fn){const c=document.createElement('canvas');c.width=L.w;c.height=L.h;const x=c.getContext('2d'),m=x.createImageData(L.w,L.h);for(let i=0;i<Z.length;i++){let j=i;if(!Z[j])for(const k of[1,-1,L.w,-L.w,L.w+1,-L.w-1,L.w-1,1-L.w])if(Z[i+k]){j=i+k;break}if(Z[j]){const v=fn(Z[j]/2,j);if(v)m.data.set(v,i*4)}}x.putImageData(m,0,0);return c}
+const slp=new Float32Array(Z.length);for(let r=1;r<L.h-1;r++)for(let c=1;c<L.w-1;c++){const i=r*L.w+c;if(Z[i])slp[i]=Math.hypot(Z[i+1]-Z[i-1],Z[i+L.w]-Z[i-L.w])/2/(2*L.g*3.281)*100}
+function score(f,sea,d,i){const[a,b,k]=f.s[sea];if(d<a||d>b||(sea==1&&d>32))return 0;const g=slp[i];return k=='edge'?Math.min(1,g/5):k=='weeds'?(d<=16?1:.45):k=='rock'?.45+Math.min(.55,g/6):g<3?.9:.3}
+function overlay(){const f=F.find(a=>a.id==st.fish),c=dark?[255,124,196]:[200,10,120];over=f?layer((d,i)=>{const s=score(f,st.sea,d,i);return s>.25?[...c,60+s*150]:null}):st.band!=null?layer(d=>Math.abs(d-st.band)<=2.5?[...c,190]:null):null}
+function shade(){dark=isDark();base1=layer(d=>[...water(d),255]);overlay();draw()}
+const X=x=>(x-V.x)*V.s+vw/2,Y=y=>(V.y-y)*V.s+vh/2,IX=a=>(a-vw/2)/V.s+V.x,IY=b=>V.y-(b-vh/2)/V.s;
+const path=(a,o=0)=>{cx.beginPath();for(let i=o;i<a.length;i+=2)i==o?cx.moveTo(X(a[i]),Y(a[i+1])):cx.lineTo(X(a[i]),Y(a[i+1]))};
+let boxes=[];
+function text(t,x,y,o={}){cx.font=`${o.w||600} ${o.z||14}px Overpass,"Segoe UI",sans-serif`;const w=cx.measureText(t).width,al=o.al||'center',l=al=='center'?x-w/2:al=='right'?x-w:x,b=[l-3,y-10,l+w+3,y+10];if(!o.force&&(l<2||l+w>vw-2||boxes.some(q=>b[0]<q[2]&&b[2]>q[0]&&b[1]<q[3]&&b[3]>q[1])))return 0;boxes.push(b);cx.textAlign=al;cx.textBaseline='middle';cx.lineWidth=4;cx.lineJoin='round';cx.strokeStyle=o.h||(dark?'#10201f':'#fff');cx.strokeText(t,x,y+1);cx.fillStyle=o.c||(dark?'#eaf1ee':'#10222b');cx.fillText(t,x,y+1);return 1}
+let raf;const draw=()=>{raf??=requestAnimationFrame(()=>{raf=null;paint()})};
+function paint(){const r=devicePixelRatio||1;cx.setTransform(r,0,0,r,0,0);cx.clearRect(0,0,vw,vh);boxes=[[0,0,170,92],[vw-66,0,vw,290]];
+ const ink=dark?'#eaf1ee':'#10222b',mag=dark?'#ff7cc4':'#b3126f',lnd=dark?'#3b3a26':'#f3d98c',W=dark?'#5aa7c0':'#3b8fb8';
+ cx.lineCap='round';cx.lineJoin='round';
+ cx.strokeStyle=dark?'#77734a':'#a5853a';cx.lineWidth=3;for(const k of['us8','wi55']){path(L.land[k]);cx.stroke()}
+ cx.strokeStyle=W;cx.lineWidth=2;for(const k of['out','inlet','rocky']){path(L.land[k]);cx.stroke()}
+ cx.save();path(L.shore);cx.clip();const a=[X(L.x0),Y(L.yt),L.w*L.g*V.s,L.h*L.g*V.s];cx.imageSmoothingEnabled=true;cx.drawImage(base1,...a);
+ for(const c of L.con){path(c,1);cx.lineWidth=c[0]%20?.7:1.5;cx.strokeStyle=dark?'rgba(214,240,246,.42)':'rgba(8,40,66,.5)';cx.stroke()}
+ if(over)cx.drawImage(over,...a);cx.restore();
+ path(L.shore);cx.closePath();cx.lineWidth=2;cx.strokeStyle=ink;cx.stroke();
+ if(V.s>.13){cx.strokeStyle=ink;cx.lineWidth=1.3;for(const[x,y]of L.cribs){const u=X(x),v=Y(y);cx.strokeRect(u-3.5,v-3.5,7,7);cx.beginPath();cx.moveTo(u-3.5,v-3.5);cx.lineTo(u+3.5,v+3.5);cx.stroke()}}
+ for(const p of R){const u=X(p.x),v=Y(p.y);cx.fillStyle=ink;cx.beginPath();cx.moveTo(u,v-9);cx.lineTo(u+9,v+7);cx.lineTo(u-9,v+7);cx.fill();text(p.n,u,v+(p.y<0?18:-18),{w:800,h:lnd})}
+ const near=S.filter(s=>!st.fish||s.f.includes(st.fish));
+ for(const s of near){const u=X(s.x),v=Y(s.y);cx.beginPath();cx.arc(u,v,6,0,7);cx.fillStyle=dark?'#10201f':'#fff';cx.fill();cx.lineWidth=3;cx.strokeStyle=mag;cx.stroke();boxes.push([u-7,v-7,u+7,v+7])}
+ for(const p of pins){const u=X(p.x),v=Y(p.y);cx.beginPath();cx.moveTo(u,v);cx.bezierCurveTo(u-16,v-16,u-11,v-30,u,v-30);cx.bezierCurveTo(u+11,v-30,u+16,v-16,u,v);cx.fillStyle=mag;cx.fill();cx.lineWidth=2;cx.strokeStyle='#fff';cx.stroke();cx.beginPath();cx.arc(u,v-19,4,0,7);cx.fillStyle='#fff';cx.fill()}
+ for(const p of pins)text(p.name,X(p.x),Y(p.y)+12,{w:800});
+ if(V.s>.11)for(const s of near)text(s.n,X(s.x),Y(s.y)+17)||text(s.n,X(s.x),Y(s.y)-17);
+ if(V.s>.09)for(const c of L.con)if(!(c[0]%(V.s>.25?5:10))){const n=(c.length-1)/2,i=1+2*((n*.37)|0);text(c[0]+'',X(c[i]),Y(c[i+1]),{z:13,w:400})}
+ text('Crandon',X(350),Y(2330),{w:800,z:16,h:lnd});text('US 8',X(-500),Y(2720),{h:lnd});text('WI 55',X(-1475),Y(-500),{h:lnd});text('Rocky Siding Creek',X(-1500),Y(1180),{z:13,h:lnd});text('Metonga Creek',X(60),Y(-2420),{z:13,h:lnd});
+ if(st.path.length){path(st.path.flat());cx.lineWidth=6;cx.strokeStyle='#fff';cx.stroke();cx.lineWidth=3;cx.strokeStyle=mag;cx.stroke();for(const p of st.path){cx.beginPath();cx.arc(X(p[0]),Y(p[1]),5,0,7);cx.fillStyle=mag;cx.fill()}}
+ if(gps){const u=X(gps.x),v=Y(gps.y);cx.beginPath();cx.arc(u,v,Math.max(12,gps.acc*V.s),0,7);cx.fillStyle='rgba(20,110,255,.2)';cx.fill();cx.beginPath();cx.arc(u,v,8,0,7);cx.fillStyle='#146eff';cx.fill();cx.lineWidth=3;cx.strokeStyle='#fff';cx.stroke()}
+ if(!st.mode){const u=X(st.p[0]),v=Y(st.p[1]);for(const[w,c]of[[5,'#fff'],[2.5,'#10222b']]){cx.lineWidth=w;cx.strokeStyle=c;cx.beginPath();cx.arc(u,v,12,0,7);for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){cx.moveTo(u+a*8,v+b*8);cx.lineTo(u+a*20,v+b*20)}cx.stroke()}}
+ const mi=[2,1,.5,.25,.1,.05].find(m=>m*1609*V.s<vw*.3)||.05,w=mi*1609*V.s,x=vw-16-w,y=vh-18;cx.strokeStyle=ink;cx.lineWidth=2.5;cx.beginPath();cx.moveTo(x,y-5);cx.lineTo(x,y);cx.lineTo(x+w,y);cx.lineTo(x+w,y-5);cx.stroke();text(mi+' mi',x+w/2,y-12,{z:13,force:1,h:lnd})}
+function fit(){V={x:70,y:110,s:Math.min(vw/2750,vh/4950)};draw()}
+function zoom(k,a=vw/2,b=vh/2){const x=IX(a),y=IY(b);V.s=Math.max(.04,Math.min(1.6,V.s*k));V.x=x-(a-vw/2)/V.s;V.y=y+(b-vh/2)/V.s;clampV();draw()}
+const clampV=()=>{V.x=Math.max(-1700,Math.min(1800,V.x));V.y=Math.max(-2500,Math.min(2700,V.y))};
+let inited=0;const mro=new ResizeObserver(()=>{const b=$('map').getBoundingClientRect();if(!b.width||!b.height)return;vw=b.width;vh=b.height;const r=devicePixelRatio||1;cv.width=vw*r;cv.height=vh*r;if(!inited){inited=1;fit()}else draw()});mro.observe($('map'));
+const pt=new Map();let moved=0,pin0=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);if(!pt.size)moved=0;pt.set(e.pointerId,[e.offsetX,e.offsetY]);pin0=0});
+cv.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p)return;const n=[e.offsetX,e.offsetY];if(pt.size==1){const dx=n[0]-p[0],dy=n[1]-p[1];moved+=Math.hypot(dx,dy);if(moved>6){V.x-=dx/V.s;V.y+=dy/V.s;clampV();draw()}pt.set(e.pointerId,n)}else{moved=99;pt.set(e.pointerId,n);const[a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin0)zoom(d/pin0,(a[0]+b[0])/2,(a[1]+b[1])/2);pin0=d}});
+const up=e=>{if(!pt.delete(e.pointerId))return;pin0=0;if(e.type=='pointerup'&&moved<=6&&!pt.size)tap(e.offsetX,e.offsetY)};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),e.offsetX,e.offsetY)},{passive:false});
+cv.addEventListener('keydown',e=>{const m={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(m){e.preventDefault();pick(st.p[0]+m[0]*12/V.s,st.p[1]+m[1]*12/V.s)}else if(e.key=='+'||e.key=='=')zoom(1.4);else if(e.key=='-')zoom(1/1.4)});
+function tap(a,b){const x=IX(a),y=IY(b);if(st.mode){st.path.push([x,y]);show();draw();return}
+ const hit=pins.find(p=>Math.abs(X(p.x)-a)<18&&b<Y(p.y)+8&&b>Y(p.y)-36);if(hit){st.p=[hit.x,hit.y];st.open=hit.id;go('log');return}
+ const s=S.find(s=>Math.hypot(X(s.x)-a,Y(s.y)-b)<16);s?pick(s.x,s.y):pick(x,y)}
+function pick(x,y,tab='here',center){st.p=[x,y];if(center){V.x=x;V.y=y;V.s=Math.max(V.s,.22)}if(st.tab!=tab||tab=='here'){st.tab=tab;if(!st.ed)show()}read();draw()}
+function read(){const d=depth(...st.p);$('read').innerHTML=st.mode?`<b>${(len(st.path)/1609.34).toFixed(2)} mi</b><small>Trolling path</small>`:d==null?'<b>Land</b><small>Tap the water for depth</small>':`<b>${Math.round(d)} ft</b><small>${watch!=null&&gps?'Depth at your boat':'Depth at the marker'}</small>`}
+const len=p=>p.reduce((s,a,i)=>i?s+Math.hypot(a[0]-p[i-1][0],a[1]-p[i-1][1]):0,0);
+
+/* ---------- fish drawing ---------- */
+function art(f){const h=f.h,y=40,id='f'+f.id,top=`M12 ${y}C34 ${y-h*1.05} 76 ${y-h*1.05} 128 ${y-4}L128 ${y+4}C82 ${y+h} 36 ${y+h*.95} 12 ${y}Z`;let m='';
+ if(f.bars)for(let i=0;i<6;i++)m+=`<path d="M${42+i*14} ${y-h}q3 ${h*.8} 0 ${h*1.25}" stroke="#26301f" stroke-opacity=".5" stroke-width="4.5" fill="none"/>`;
+ if(f.spots)for(let i=0;i<26;i++)m+=`<ellipse cx="${36+(i*37)%88}" cy="${y-h*.6+(i*23)%(h*1.2)}" rx="${f.long?3:2}" ry="1.6" fill="${f.long?'#e9efc0':'#2a2c1c'}" fill-opacity=".65"/>`;
+ if(f.id=='lmb')m+=`<path d="M30 ${y}Q80 ${y+3} 126 ${y}" stroke="#22331a" stroke-width="6" stroke-dasharray="9 3" fill="none"/>`;
+ if(f.id=='smb')for(let i=0;i<7;i++)m+=`<path d="M${40+i*12} ${y-12}v20" stroke="#3b2a10" stroke-opacity=".4" stroke-width="4"/>`;
+ const fin=f.long?`M98 ${y-h*.62}l18-10 3 14z`:f.id=='wae'?`M44 ${y-h*.72}l6-14 20 2 4 12zM84 ${y-h*.7}l5-9 17 6 1 7z`:`M46 ${y-h*.72}Q56 ${y-h-13} 76 ${y-h*.98}L104 ${y-h*.62}L108 ${y-h*.42}z`;
+ return `<svg viewBox="0 0 160 80" role="img" aria-label="${f.n}"><defs><linearGradient id="${id}" x2="0" y2="1"><stop offset=".1" stop-color="${f.a}"/><stop offset=".95" stop-color="${f.b}"/></linearGradient><clipPath id="c${id}"><path d="${top}"/></clipPath></defs><path d="M124 ${y}L152 ${y-17}Q143 ${y} 152 ${y+17}Z" fill="${f.a}"/><path d="${fin}M88 ${y+h*.5}l14 ${h*.3+6} 5-12z" fill="${f.a}"/><path d="${top}" fill="url(#${id})"/><g clip-path="url(#c${id})">${m}</g><path d="M46 ${y+4}q12-1 15 8-10 3-15-8z" fill="${f.a}"/><path d="M36 ${y-h*.55}q7 ${h*.6} 0 ${h*1.05}" fill="none" stroke="#10222b" stroke-opacity=".45" stroke-width="1.6"/><circle cx="25" cy="${y-4}" r="3.6" fill="${f.id=='wae'?'#f4f1dc':'#f0c54a'}"/><circle cx="25" cy="${y-4}" r="1.9" fill="#111"/><path d="M12 ${y}l9 2.5" stroke="#10222b" stroke-width="1.4"/></svg>`}
+
+/* ---------- sun and moon ---------- */
+const rad=Math.PI/180,days=t=>t/864e5-10957.5;
+function sun(d){const M=rad*(357.5291+.98560028*d),l=M+rad*(1.9148*Math.sin(M)+.02*Math.sin(2*M)+.0003*Math.sin(3*M)+102.9372)+Math.PI,e=rad*23.4397;return{dec:Math.asin(Math.sin(e)*Math.sin(l)),ra:Math.atan2(Math.sin(l)*Math.cos(e),Math.cos(l)),l}}
+function moon(d){const l0=rad*(218.316+13.176396*d),M=rad*(134.963+13.064993*d),G=rad*(93.272+13.22935*d),l=l0+rad*6.289*Math.sin(M),b=rad*5.128*Math.sin(G),e=rad*23.4397;return{ra:Math.atan2(Math.sin(l)*Math.cos(e)-Math.tan(b)*Math.sin(e),Math.cos(l)),dec:Math.asin(Math.sin(b)*Math.cos(e)+Math.cos(b)*Math.sin(e)*Math.sin(l)),l}}
+const ha=(d,ra)=>{let h=rad*(280.16+360.9856235*d)+rad*L.lon0-ra;return Math.atan2(Math.sin(h),Math.cos(h))},alt=(d,b)=>Math.asin(Math.sin(rad*L.lat0)*Math.sin(b.dec)+Math.cos(rad*L.lat0)*Math.cos(b.dec)*Math.cos(ha(d,b.ra)))/rad;
+function sky(date){const t0=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime(),o={maj:[],min:[]};let p;for(let m=0;m<=1440;m+=4){const t=t0+m*6e4,d=days(t),s=alt(d,sun(d))+.83,mo=moon(d),a=alt(d,mo)-.13,h=ha(d,mo.ra);if(p){if(p.s<0&&s>=0)o.rise=t;if(p.s>=0&&s<0)o.set=t;if(p.a<0&&a>=0){o.mr=t;o.min.push(t)}if(p.a>=0&&a<0){o.ms=t;o.min.push(t)}if(p.h<0&&h>=0&&h<1)o.maj.push(t);if(p.h>1&&h<-1)o.maj.push(t)}p={s,a,h}}
+ const d=days(t0+432e5);let ph=(moon(d).l-sun(d).l)/(2*Math.PI);ph-=Math.floor(ph);o.ph=ph;o.t0=t0;o.name=['New moon','Waxing crescent','First quarter','Waxing gibbous','Full moon','Waning gibbous','Last quarter','Waning crescent'][Math.round(ph*8)%8];return o}
+const tm=t=>t?new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'None today';
+
+/* ---------- panels ---------- */
+const TABS=[['here','Here'],['spots','Spots'],['fish','Fish'],['log','My log'],['today','Today']];
+const coord=(x,y)=>ll(x,y).map(v=>v.toFixed(5)).join(', ');
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const dirTo=(a,b)=>{const m=Math.hypot(b[0]-a[0],b[1]-a[1]),g=(Math.atan2(b[0]-a[0],b[1]-a[1])/rad+360)%360;return m<30?'at the marker':`${(m/1609.34).toFixed(2)} mi ${['N','NE','E','SE','S','SW','W','NW'][Math.round(g/45)%8]} of marker`};
+const chips=(arr,cur,act)=>`<div class="row chips">${arr.map(([v,t])=>`<button data-a="${act}" data-v="${v}" aria-pressed="${v===cur}">${t}</button>`).join('')}</div>`;
+const P={
+here(){if(st.mode)return P.path();const[x,y]=st.p,d=depth(x,y),near=S.map(s=>[Math.hypot(s.x-x,s.y-y),s]).sort((a,b)=>a[0]-b[0])[0],g=slope(x,y);
+ const col=Math.floor((x-L.x0)/L.g),row=Math.floor((L.yt-y)/L.g),fs=d==null?[]:F.map(f=>[score(f,st.sea,d,row*L.w+col),f]).filter(a=>a[0]>.35&&a[1].st!='Rare').sort((a,b)=>b[0]-a[0]).slice(0,5);
+ return `<h2>${near[0]<90?esc(near[1].n):d==null?'On land':'This spot'}</h2>${near[0]<90?`<p>${near[1].t}</p>`:''}
+ ${d==null?'<p>Tap any water on the map to read its depth.</p>':`<dl><dt>Depth</dt><dd>${Math.round(d)} ft</dd><dt>Bottom</dt><dd>${g>8?'Steep drop':g>3?'Sloping':'Flat'}${d<=14?', weeds can grow here':''}</dd><dt>GPS</dt><dd>${coord(x,y)}</dd>${near[0]>=90?`<dt>Nearest spot</dt><dd>${near[1].n}, ${(near[0]/1609.34).toFixed(2)} mi</dd>`:''}</dl>
+ ${st.sea==1&&d>32?'<p class="no">In late summer there is almost no oxygen near bottom here. Fish shallower than 32 ft.</p>':''}
+ <div class="row"><button data-a="mark">Mark a catch here</button><button class="q" data-a="copy" data-v="${coord(x,y)}">Copy GPS</button></div>
+ <h3>Fish that suit this depth</h3>${chips(SN.map((s,i)=>[i,s]),st.sea,'sea')}<p>${fs.map(a=>a[1].n).join(', ')||'Nothing strong for this season. Look for an edge or weeds nearby.'}</p>`}
+ <div class="item"><h3>Go to a GPS position</h3><p class="dim">${gpsOK?'Use the target button on the map for live depth as you move, or type a position.':'Live GPS is blocked inside Claude. Read the latitude and longitude from your phone’s compass or maps app and enter them here to see the depth where you are.'}</p>
+ <form data-f="goto" class="g2"><label class="w" for="gp">Latitude, longitude<input id="gp" inputmode="text" placeholder="45.53000, -88.89500" autocomplete="off"></label><button class="q w">Show depth there</button></form></div>
+ <div class="item"><label for="band">Highlight one depth: <span id="bv">${st.band==null?'off':st.band+' ft'}</span><input id="band" type="range" min="0" max="75" step="5" value="${st.band||0}"></label><p class="dim">Slide to trace a depth line around the whole lake. Zero turns it off.</p></div>`},
+path(){const p=st.path,m=len(p);return `<h2>Trolling path</h2><p>Tap points on the map to draw a path and see the bottom under it.</p>${p.length>1?`<svg id="prof"></svg><dl><dt>Distance</dt><dd>${(m/1609.34).toFixed(2)} mi</dd><dt>Time</dt><dd id="tt">${Math.round(m/1609.34/st.mph*60)} min</dd></dl><label for="mph">Speed, mph<input id="mph" type="number" min="0.3" max="10" step="0.1" value="${st.mph}"></label>`:''}<div class="row" style="margin-top:14px"><button class="q" data-a="undo">Undo point</button><button class="q" data-a="clear">Clear</button><button data-a="done">Done</button></div>`},
+spots(){return `<h2>Places to fish</h2><p class="dim">From the lake’s depth survey, plus published angler tips. Rings on the map are these spots; small boxes are fish shelters mapped in 1971.</p><label for="sf">Show spots for<select id="sf"><option value="">All fish</option>${F.filter(f=>S.some(s=>s.f.includes(f.id))).map(f=>`<option value="${f.id}"${st.sf==f.id?' selected':''}>${f.n}</option>`).join('')}</select></label><br>
+ ${S.filter(s=>!st.sf||s.f.includes(st.sf)).sort((a,b)=>Math.hypot(a.x-st.p[0],a.y-st.p[1])-Math.hypot(b.x-st.p[0],b.y-st.p[1])).map(s=>`<div class="item"><h3>${s.n}</h3><small>${Math.round(depth(s.x,s.y))} ft at the ring, ${dirTo(st.p,[s.x,s.y])}</small><p style="margin:6px 0 0">${s.t}</p>${s.f.length?`<small>${s.f.map(i=>F.find(f=>f.id==i).n).join(', ')}</small>`:''}<div class="row"><button class="q" data-a="see" data-v="${s.i}">Show on map</button></div></div>`).join('')}`},
+fish(){const f=F.find(a=>a.id==st.fish);if(!f)return `<h2>Fish in Lake Metonga</h2><p class="dim">Pick a fish to shade the map where it is likely to be.</p>${F.map(f=>`<button class="fish" data-a="fish" data-v="${f.id}">${art(f)}<span><h3>${f.n}</h3>${f.st}. ${SN[st.sea]}: ${f.s[st.sea][0]} to ${f.s[st.sea][1]} ft</span></button>`).join('')}`;
+ const s=f.s[st.sea],r=rule(f.id,0,new Date());return `<div class="hero">${art(f)}</div><h2>${f.n}</h2>${chips(SN.map((s,i)=>[i,s]),st.sea,'sea')}<p><span class="big">${s[0]}–${s[1]} ft</span></p><p><b>Where.</b> ${s[3]}</p><p><b>How.</b> ${s[4]}</p><p class="${r.ok==1?'ok':'no'}">${r.m}</p><p class="dim">${f.f}</p>
+ <h3>Good starting spots</h3><div class="row chips" style="margin-top:8px">${S.filter(s=>s.f.includes(f.id)).map(s=>`<button data-a="see" data-v="${s.i}">${s.n}</button>`).join('')||'<small>No specific spot. Use the shaded water.</small>'}</div><button class="q" data-a="fish" data-v="">Back to all fish</button>`},
+log(){if(st.ed)return P.edit();const td=iso(new Date()),kept={};for(const p of pins)if(p.kept&&p.date==td&&p.sp)kept[grp(p.sp)]=(kept[grp(p.sp)]||0)+(+p.count||1);
+ const by={};for(const p of pins)if(p.sp)by[p.sp]=(by[p.sp]||0)+(+p.count||1);const mx=Math.max(1,...Object.values(by));const best=pins.filter(p=>p.len).sort((a,b)=>b.len-a.len)[0];
+ return `<h2>My catches and spots</h2><div class="row"><button data-a="mark">Mark at the marker</button>${pins.length?'<button class="q" data-a="gpx">Export for fish finder</button>':''}</div>
+ ${pins.length?'':'<p>Nothing marked yet. Tap the water where you caught a fish, then mark it. The depth and position fill in for you.</p>'}
+ ${Object.entries(kept).map(([k,n])=>BAG[k]?`<p class="${n>BAG[k]?'no':'ok'}">Kept today: ${n} of ${BAG[k]} ${k=='pan'?'panfish':k=='smb'?'bass':F.find(f=>f.id==k).n.toLowerCase()}</p>`:'').join('')}
+ ${Object.keys(by).length?`<div class="bars">${Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<span>${F.find(f=>f.id==k)?.n.split(' ')[0]||''}</span><span style="display:flex;gap:8px;align-items:center"><i style="width:${n/mx*80}%"></i>${n}</span>`).join('')}</div>`:''}${best?`<p>Longest: ${best.len} in. ${esc(F.find(f=>f.id==best.sp)?.n.toLowerCase()||'fish')} at ${esc(best.name)}</p>`:''}
+ ${pins.map(p=>`<div class="item" id="p-${esc(p.id)}"><h3>${esc(p.name)}</h3><small>${[F.find(f=>f.id==p.sp)?.n,p.count>1?p.count+' fish':'',p.len?p.len+' in.':'',p.depth!=null?Math.round(p.depth)+' ft deep':'',p.date].filter(Boolean).map(esc).join(', ')}</small>${p.bait?`<div>${esc(p.bait)}</div>`:''}${p.note?`<div>${esc(p.note)}</div>`:''}<div class="row"><button class="q" data-a="seep" data-v="${esc(p.id)}">Map</button><button class="q" data-a="edit" data-v="${esc(p.id)}">Edit</button><button class="q" data-a="del" data-v="${esc(p.id)}">Delete</button></div></div>`).join('')}`},
+edit(){const e=st.ed;return `<h2>${e.old?'Edit spot':'Mark a catch'}</h2><p class="dim">${e.depth!=null?Math.round(e.depth)+' ft deep, ':''}${coord(e.x,e.y)}</p><form data-f="save"><div class="g2">
+ <label class="w" for="e_name">Spot name<input id="e_name" maxlength="60" value="${esc(e.name)}" placeholder="Name it anything"></label>
+ <label for="e_sp">Fish<select id="e_sp"><option value="">Just a spot</option>${F.map(f=>`<option value="${f.id}"${e.sp==f.id?' selected':''}>${f.n}</option>`).join('')}</select></label>
+ <label for="e_count">How many<input id="e_count" type="number" min="1" max="99" value="${esc(e.count||1)}"></label>
+ <label for="e_len">Longest, inches<input id="e_len" type="number" min="0" max="60" step="0.25" value="${esc(e.len||'')}"></label>
+ <label for="e_date">Date<input id="e_date" type="date" value="${esc(e.date)}"></label>
+ <label class="w" for="e_bait">Bait or lure<input id="e_bait" maxlength="80" value="${esc(e.bait)}"></label>
+ <label class="w" for="e_note">Notes<textarea id="e_note" rows="2" maxlength="500">${esc(e.note)}</textarea></label>
+ <label class="w" style="display:flex;align-items:center;gap:10px" for="e_kept"><input id="e_kept" type="checkbox" style="width:24px;min-height:24px" ${e.kept?'checked':''}>I kept it</label></div>
+ <p id="verd"></p><div class="row"><button>Save spot</button><button type="button" class="q" data-a="cancel">Cancel</button></div></form>`},
+today(){const d=new Date();d.setDate(d.getDate()+st.day);const o=sky(d),pc=t=>(t-o.t0)/864e3,bl=(a,h,c)=>a.map(t=>{const l=Math.max(0,pc(t-h*18e5)),r=Math.min(100,pc(t+h*18e5));return `<i class="${c}" style="left:${l}%;width:${r-l}%"></i>`}).join('');
+ return `<h2>${st.day?d.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric'}):'Today on the lake'}</h2><div class="row"><button class="q" data-a="day" data-v="-1">Earlier</button><button class="q" data-a="day" data-v="1">Later</button>${st.day?'<button class="q" data-a="day" data-v="0">Today</button>':''}</div>
+ <h3>Bite windows</h3><div class="day" role="img" aria-label="Sunlight and moon bite windows through the day"><u style="left:${pc(o.rise)}%;width:${pc(o.set)-pc(o.rise)}%"></u>${bl(o.maj,2,'')}${bl(o.min,1,'m')}${[[0,''],[25,'6 am'],[50,'Noon'],[75,'6 pm']].map(a=>`<span style="left:${a[0]}%">${a[1]}</span>`).join('')}</div>
+ <dl><dt>Sunrise</dt><dd>${tm(o.rise)}</dd><dt>Sunset</dt><dd>${tm(o.set)}</dd><dt>Major periods</dt><dd>${o.maj.map(tm).join(' and ')||'None today'}</dd><dt>Minor periods</dt><dd>${o.min.map(tm).join(' and ')||'None today'}</dd><dt>Moon</dt><dd>${o.name}, ${Math.round((1-Math.cos(o.ph*2*Math.PI))*50)}% lit</dd></dl>
+ <p class="dim">Tall bars are major moon periods, short bars minor, yellow is daylight. Times use your device’s clock and are accurate to several minutes. Moon periods are angling tradition; in water this clear, low light is the safer bet.</p>
+ <div class="item"><h3>Can I keep it?</h3><div class="g2" style="margin-top:8px"><label for="k_sp">Fish<select id="k_sp">${F.map(f=>`<option value="${f.id}"${st.sp==f.id?' selected':''}>${f.n}</option>`).join('')}</select></label><label for="k_len">Length, inches<input id="k_len" type="number" min="0" max="60" step="0.25" value="${esc(st.kl||'')}"></label></div><p id="kv"></p><p class="dim">Based on the DNR’s 2026–27 rules for this lake. Motor trolling is allowed with up to 3 hooks, baits or lures per angler. <a href="https://apps.dnr.wi.gov/fisheriesmanagement/Public/LakeRegulation/Details?WBIC=394400&amp;WBIC_NAME=Metonga+Lake">Check the current DNR page</a></p></div>
+ <div class="item"><h3>Boat landings</h3>${R.map((r,i)=>`<p style="margin-top:10px"><b>${r.n}.</b> ${r.t}</p><div class="row"><button class="q" data-a="land" data-v="${i}">Show on map</button><a class="btn q" href="https://www.google.com/maps/dir/?api=1&amp;destination=${r.la},${r.lo}">Directions</a></div>`).join('')}<p class="dim">Details come from DNR site records dated 2016 and 2017. Zebra mussels and Eurasian watermilfoil are in the lake: drain, clean and dry before you leave.</p></div>
+ ${seasonOf(d)==3?'<div class="item"><h3>On the ice</h3><p>This app cannot tell you if the ice is safe. Ask a local bait shop, check thickness as you go, and stay off the area near the creek mouths.</p></div>':''}
+ <div class="item"><h3>About the lake</h3><dl><dt>Size</dt><dd>2,038 acres</dd><dt>Deepest</dt><dd>79 ft</dd><dt>Average</dt><dd>25 ft</dd><dt>Bottom</dt><dd>45% sand, 45% gravel, 5% rock, 5% muck</dd><dt>Clarity</dt><dd>Very clear</dd></dl><p class="dim">Depths were traced from the DNR’s November 1971 sonar map and lined up to the federal shoreline. Between contour lines they are estimates, and water levels change. Not for navigation. Seasonal advice is general guidance, not a survey of where fish are today. Oxygen figures are from an August 2003 study.</p></div>`}};
+function verdict(){const b=(i,r)=>{const e=$(i);if(e){e.textContent=r?r.m:'';e.className=r?r.ok==1?'ok':'no':''}};if($('k_sp')){st.sp=$('k_sp').value;st.kl=$('k_len').value;b('kv',rule(st.sp,+st.kl,new Date()))}if($('e_sp')){const s=$('e_sp').value,[y,m,d]=($('e_date').value||iso(new Date())).split('-').map(Number);b('verd',s?rule(s,+$('e_len').value,D(m,d,y)):null)}}
+function profile(){const s=$('prof');if(!s)return;const W=s.clientWidth,H=130,t=len(st.path),pts=[];let acc=0;st.path.forEach((p,i)=>{if(!i)return;const a=st.path[i-1],l=Math.hypot(p[0]-a[0],p[1]-a[1]),n=Math.max(2,l/12|0);for(let k=0;k<=n;k++)pts.push([(acc+l*k/n)/t*(W-34)+34,depth(a[0]+(p[0]-a[0])*k/n,a[1]+(p[1]-a[1])*k/n)||0]);acc+=l});const mx=Math.max(10,Math.ceil(Math.max(...pts.map(p=>p[1]))/10)*10),y=d=>8+d/mx*(H-16);s.innerHTML=`<rect x="34" y="8" width="${W-34}" height="${H-16}" fill="light-dark(#7ec5e0,#22607f)"/><path d="M34 ${H-8}${pts.map(p=>`L${p[0].toFixed(1)} ${y(p[1]).toFixed(1)}`).join('')}L${W} ${H-8}Z" fill="light-dark(#a5853a,#77734a)"/><g fill="var(--ink)" font-size="13"><text y="16">0 ft</text><text y="${H-8}">${mx} ft</text></g>`}
+function show(top){$('panel').innerHTML=P[st.tab]();document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v==st.tab));if(top)$('panel').scrollTop=0;verdict();profile();read();$('hint').innerHTML=st.mode?'<span>Tap the map to add points to your path</span>':st.fish?`<span>Shaded: likely ${F.find(f=>f.id==st.fish).n.toLowerCase()} water, ${SN[st.sea].toLowerCase()} <button data-a="fish0" style="pointer-events:auto;min-height:32px;padding:0 10px;margin-left:6px">Clear</button></span>`:'';$('rule').setAttribute('aria-pressed',!!st.mode);
+ if(st.open){$('p-'+st.open)?.scrollIntoView({block:'start'});st.open=null}}
+function go(t){st.tab=t;document.body.classList.remove('full');show(1);draw()}
+document.querySelector('nav').innerHTML=TABS.map(t=>`<button role="tab" data-a="tab" data-v="${t[0]}">${t[1]}</button>`).join('');
+const FL=['name','sp','count','len','date','bait','note'];
+const pull=()=>{if(st.ed&&$('e_name')){for(const k of FL)st.ed[k]=$('e_'+k).value;st.ed.kept=$('e_kept').checked}};
+async function gpx(){const t=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Lake Metonga fishing map" xmlns="http://www.topografix.com/GPX/1/1">\n${pins.map(p=>{const[a,b]=ll(p.x,p.y);return `<wpt lat="${a.toFixed(6)}" lon="${b.toFixed(6)}"><name>${esc(p.name)}</name><desc>${esc([F.find(f=>f.id==p.sp)?.n,p.len&&p.len+' in',p.date,p.bait,p.note].filter(Boolean).join(', '))}</desc></wpt>`}).join('\n')}\n</gpx>`,fn='metonga-spots.gpx';
+ let fallback=false;try{if(window.claude?.use){const d=await claude.use('downloads');if(d){try{await d.save({filename:fn,data:t})}catch(e){if(!/declin|cancel|denied/i.test(e?.code+' '+e?.message))fallback=true}}else fallback=true}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/gpx+xml'}));a.download=fn;a.click()}}catch{fallback=true}
+ if(fallback)copy(t,'Download is unavailable here, so the GPX text was copied. Paste it into a file named '+fn)}
+const copy=(t,m='Copied')=>navigator.clipboard?.writeText(t).then(()=>toast(m),()=>toast('Copy was blocked. '+(t.length<60?t:'')))??toast('Copy is unavailable here');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a,v=b.dataset.v;
+ if(a=='tab'){pull();go(v)}else if(a=='mark'){const[x,y]=st.p;if(depth(x,y)==null){toast('Tap the water first, then mark the spot.');return}const n=S.find(s=>Math.hypot(s.x-x,s.y-y)<120);st.ed={id:'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),x,y,depth:depth(x,y),name:n?n.n:'',sp:st.fish||'',date:iso(new Date()),at:Date.now(),bait:'',note:''};go('log')}
+ else if(a=='cancel'){st.ed=null;show(1)}else if(a=='edit'){const p=pins.find(p=>p.id==v);if(p){st.ed={...p,old:1};show(1)}}else if(a=='del')delPin(v)
+ else if(a=='seep'){const p=pins.find(p=>p.id==v);if(p)pick(p.x,p.y,'log',1)}else if(a=='see'){const s=S[v];st.tab='here';pick(s.x,s.y,'here',1);$('panel').scrollTop=0}else if(a=='land')pick(R[v].x,R[v].y,'today',1)
+ else if(a=='fish'){st.fish=v||null;st.band=null;overlay();show(1);draw()}else if(a=='fish0'){st.fish=null;overlay();show();draw()}else if(a=='sea'){st.sea=+v;overlay();show();draw()}
+ else if(a=='day'){st.day=+v?st.day+ +v:0;show()}else if(a=='copy')copy(v)
+ else if(a=='gpx')gpx();else if(a=='undo'){st.path.pop();show();draw()}else if(a=='clear'){st.path=[];show();draw()}else if(a=='done'){st.mode=null;st.path=[];show();draw()}});
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.f;if(f=='goto'){const m=$('gp').value.match(/-?\d+(\.\d+)?/g);if(!m||m.length!=2){toast('Enter decimal degrees, such as 45.53000, -88.89500');return}let[a,b]=m.map(Number);if(b>0)b=-b;const p=xy(a,b);if(Math.hypot(...p)>6000){toast('That position is not near Lake Metonga.');return}pick(...p,'here',1)}
+ else if(f=='save'){pull();const{old,...p}=st.ed;p.name=p.name.trim()||(F.find(f=>f.id==p.sp)?.n||'My spot');p.len=+p.len||0;p.count=Math.max(1,+p.count||1);st.ed=null;savePin(p);show(1);toast('Saved '+p.name)}});
+document.addEventListener('input',e=>{const i=e.target.id;if(i=='band'){st.band=+e.target.value||null;st.fish=null;$('bv').textContent=st.band?st.band+' ft':'off';$('hint').innerHTML='';overlay();draw()}else if(i=='mph'){st.mph=Math.max(.1,+e.target.value||1.8);$('tt').textContent=Math.round(len(st.path)/1609.34/st.mph*60)+' min'}else if(i=='sf'){st.sf=e.target.value;show()}else verdict()});
+$('zin').onclick=()=>zoom(1.5);$('zout').onclick=()=>zoom(1/1.5);$('fit').onclick=fit;$('full').onclick=()=>document.body.classList.toggle('full');
+$('rule').onclick=()=>{pull();st.mode=st.mode?null:'path';st.path=[];go('here')};
+/* live GPS: only where the browser lets this page have it (its own https site, not a sandboxed frame) */
+let gpsOK=!!navigator.geolocation&&window.isSecureContext&&self===top&&!window.claude;
+$('gps').hidden=!gpsOK;
+if(gpsOK&&'serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+$('gps').onclick=()=>{if(watch!=null){navigator.geolocation.clearWatch(watch);watch=null;gps=null;$('gps').setAttribute('aria-pressed',false);read();draw();return}
+ let first=1;$('gps').setAttribute('aria-pressed',true);watch=navigator.geolocation.watchPosition(p=>{const[x,y]=xy(p.coords.latitude,p.coords.longitude);if(Math.hypot(x,y)>8000){toast('You are not at Lake Metonga right now.');navigator.geolocation.clearWatch(watch);watch=null;$('gps').setAttribute('aria-pressed',false);return}gps={x,y,acc:p.coords.accuracy};st.p=[x,y];if(first){first=0;V.x=x;V.y=y;V.s=Math.max(V.s,.25)}if(st.tab=='here'&&!st.mode&&!$('panel').contains(document.activeElement)&&Date.now()-ver>4000){ver=Date.now();show()}read();draw()},e=>{if(e.code!=1){toast('GPS signal lost. Still trying.');return}toast('Location is turned off for this site. Allow it in your browser settings.');navigator.geolocation.clearWatch(watch);watch=null;$('gps').setAttribute('aria-pressed',false)},{enableHighAccuracy:true,maximumAge:3000})};
+const pro=new ResizeObserver(profile);pro.observe($('panel'));
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',shade);const tmo=new MutationObserver(shade);tmo.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+document.fonts?.ready.then(draw);
+function start(d){if(d?.st){st={...st,...d.st};if(d.V)V=d.V,inited=1}shade();show();connect()}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>{pull();return{st,V}});hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
